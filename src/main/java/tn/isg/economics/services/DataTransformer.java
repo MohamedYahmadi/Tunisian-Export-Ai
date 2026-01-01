@@ -1,10 +1,14 @@
 package tn.isg.economics.services;
 
+import java.util.Objects;
+
 @FunctionalInterface
 public interface DataTransformer<T, R> {
+
     R transform(T input);
 
-    default DataTransformer<T, R> andThen(DataTransformer<R, R> after) {
-        return (T t) -> after.transform(transform(t));
+    default <V> DataTransformer<T, V> andThen(DataTransformer<? super R, ? extends V> after) {
+        Objects.requireNonNull(after, "after");
+        return t -> after.transform(transform(t));
     }
 }

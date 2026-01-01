@@ -1,17 +1,18 @@
 package tn.isg.economics.dashboard;
 
+import tn.isg.economics.Utils.DatasetToExportDataMapper;
+import tn.isg.economics.Utils.MixedExportCsvLoader;
 import tn.isg.economics.ai.DJLPredictionService;
 import tn.isg.economics.ai.LLMReportService;
-import tn.isg.economics.services.EconomicIntelligenceService;
-import tn.isg.economics.Utils.TestDataGenerator;
-import tn.isg.economics.exceptions.ModelException;
 import tn.isg.economics.dashboard.services.ReportExportService;
+import tn.isg.economics.exceptions.ModelException;
+import tn.isg.economics.models.ExportData;
+import tn.isg.economics.services.EconomicIntelligenceService;
 
 import javax.swing.*;
 import java.awt.*;
 import java.io.File;
-import java.time.LocalDateTime;
-import java.time.format.DateTimeFormatter;
+import java.util.List;
 
 public class MainDashboard extends JFrame {
 
@@ -29,28 +30,29 @@ public class MainDashboard extends JFrame {
         initializeServices();
         createUI();
 
-        setLocationRelativeTo(null); // Center window
+        setLocationRelativeTo(null);
     }
 
     private void initializeServices() {
         try {
-            var djlService = new DJLPredictionService();
+            DJLPredictionService djlService = new DJLPredictionService();
             djlService.loadModel();
 
-            var qwenService = new LLMReportService("qwen3:8b");
+            LLMReportService qwenService = new LLMReportService("qwen3:8b");
 
             this.intelligenceService = new EconomicIntelligenceService(djlService, qwenService);
             this.reportExportService = new ReportExportService(intelligenceService);
-
         } catch (ModelException e) {
-            JOptionPane.showMessageDialog(this,
+            JOptionPane.showMessageDialog(
+                    this,
                     "Failed to initialize AI services: " + e.getMessage(),
-                    "Error", JOptionPane.ERROR_MESSAGE);
+                    "Error",
+                    JOptionPane.ERROR_MESSAGE
+            );
         }
     }
 
     private void createUI() {
-        // Header
         JPanel headerPanel = new JPanel();
         headerPanel.setBackground(new Color(0, 102, 204));
         headerPanel.setPreferredSize(new Dimension(1000, 80));
@@ -62,21 +64,14 @@ public class MainDashboard extends JFrame {
 
         add(headerPanel, BorderLayout.NORTH);
 
-        // Main content panel
         JPanel contentPanel = new JPanel(new GridLayout(1, 2, 10, 10));
         contentPanel.setBorder(BorderFactory.createEmptyBorder(10, 10, 10, 10));
 
-        // Left panel - Statistics
-        JPanel statsPanel = createStatsPanel();
-        contentPanel.add(statsPanel);
-
-        // Right panel - AI Report
-        JPanel reportPanel = createReportPanel();
-        contentPanel.add(reportPanel);
+        contentPanel.add(createStatsPanel());
+        contentPanel.add(createReportPanel());
 
         add(contentPanel, BorderLayout.CENTER);
 
-        // Footer with buttons
         JPanel footerPanel = new JPanel(new FlowLayout());
 
         JButton analyzeButton = new JButton("🤖 Analyze Exports");
@@ -111,16 +106,9 @@ public class MainDashboard extends JFrame {
         statsArea.setFont(new Font("Monospaced", Font.PLAIN, 12));
         statsArea.setEditable(false);
 
-        JScrollPane scrollPane = new JScrollPane(statsArea);
-        panel.add(scrollPane, BorderLayout.CENTER);
+        panel.add(new JScrollPane(statsArea), BorderLayout.CENTER);
 
-        // Initial message
-        statsArea.setText("Welcome to Tunisian Agricultural Export Intelligence System!\n\n");
-        statsArea.append("Click 'Analyze Exports' to generate predictions and statistics.\n");
-        statsArea.append("Click 'Generate AI Report' for Qwen 3 market analysis.\n");
-        statsArea.append("Click 'Export Report' to save reports in PDF/HTML/Markdown.\n\n");
-        statsArea.append("────────────────────────────────────────────────\n");
-
+        resetStatsText();
         return panel;
     }
 
@@ -132,56 +120,54 @@ public class MainDashboard extends JFrame {
         reportArea.setFont(new Font("Monospaced", Font.PLAIN, 12));
         reportArea.setEditable(false);
 
-        JScrollPane scrollPane = new JScrollPane(reportArea);
-        panel.add(scrollPane, BorderLayout.CENTER);
+        panel.add(new JScrollPane(reportArea), BorderLayout.CENTER);
 
-        // Initial message
-        reportArea.setText("AI Market Intelligence Panel\n\n");
-        reportArea.append("This panel displays AI-generated market analysis from Qwen 3 8B.\n");
-        reportArea.append("The analysis includes:\n");
-        reportArea.append("• Price trend predictions\n");
-        reportArea.append("• Market opportunities\n");
-        reportArea.append("• Risk assessment\n");
-        reportArea.append("• Strategic recommendations\n\n");
-        reportArea.append("────────────────────────────────────────────────\n");
-
+        resetReportText();
         return panel;
     }
+
+    private List<ExportData> loadExportsFromCsv() {
+        // Uses resources/Data/mixed_exports.csv (case sensitive)
+        var mixedRecords = MixedExportCsvLoader.loadFromResources("Data/mixed_exports.csv");
+
+        // Keep dashboard fast: only first 50 rows
+        var first50 = mixedRecords.stream().limit(50).toList();
+
+        return DatasetToExportDataMapper.toExportData(first50);
+    }
+
 
     private void analyzeExports() {
         SwingWorker<Void, Void> worker = new SwingWorker<>() {
             @Override
             protected Void doInBackground() {
                 try {
-                    statsArea.setText("🔄 Generating Tunisian export data...\n");
+                    statsArea.setText("🔄 Loading dataset from CSV...\n");
 
-                    // Generate sample data
-                    var exports = TestDataGenerator.generateTunisianExports(10);
-                    statsArea.append("📊 " + exports.size() + " exports generated\n\n");
+                    List<ExportData> exports = loadExportsFromCsv();
+                    statsArea.append("📊 " + exports.size() + " export rows loaded\n\n");
 
-                    // Analyze with AI
-                    statsArea.append("🤖 Analyzing with DJL AI...\n");
+                    statsArea.append("🤖 Predicting prices with DJL...\n");
                     var predictions = intelligenceService.analyzeExports(exports);
 
-                    // Calculate statistics
                     var stats = intelligenceService.calculateStatistics(predictions);
                     statsArea.append("✅ Analysis complete!\n\n");
 
-                    // Display statistics
-                    statsArea.append(stats.toString() + "\n\n");
+                    // FIX: no chaining on append()
+                    statsArea.append(stats.toString());
+                    statsArea.append("\n\n");
 
-                    // Show product distribution
                     var byProduct = intelligenceService.groupByProductType(predictions);
                     statsArea.append("📦 Product Distribution:\n");
                     byProduct.forEach((product, preds) ->
-                            statsArea.append(String.format("  • %s: %d predictions\n",
-                                    product, preds.size()))
+                            statsArea.append(String.format("  • %s: %d predictions%n", product, preds.size()))
                     );
 
                     statsArea.append("\n────────────────────────────────────────────────\n");
-
                 } catch (Exception e) {
-                    statsArea.append("\n❌ Error: " + e.getMessage());
+                    // FIX: no chaining on append()
+                    statsArea.append("\n❌ Error: ");
+                    statsArea.append(e.getMessage());
                 }
                 return null;
             }
@@ -190,32 +176,29 @@ public class MainDashboard extends JFrame {
         worker.execute();
     }
 
+
     private void generateAIReport() {
         SwingWorker<Void, Void> worker = new SwingWorker<>() {
             @Override
             protected Void doInBackground() {
                 try {
-                    reportArea.setText("🔄 Generating Tunisian export data...\n");
+                    reportArea.setText("🔄 Loading dataset from CSV...\n");
 
-                    // Generate sample data
-                    var exports = TestDataGenerator.generateTunisianExports(5);
-                    reportArea.append("📊 " + exports.size() + " exports generated\n");
+                    List<ExportData> exports = loadExportsFromCsv();
+                    reportArea.append("📊 " + exports.size() + " export rows loaded\n");
 
-                    // Analyze with AI
                     reportArea.append("🤖 Making price predictions...\n");
                     var predictions = intelligenceService.analyzeExports(exports);
 
-                    // Generate Qwen 3 report
                     reportArea.append("📝 Requesting Qwen 3 AI analysis...\n");
                     reportArea.append("⏳ This may take 10-30 seconds...\n\n");
                     reportArea.append("────────────────────────────────────────────────\n\n");
 
                     String aiReport = intelligenceService.generateIntelligenceReport(predictions);
                     reportArea.setText(aiReport);
-
                 } catch (Exception e) {
-                    reportArea.append("\n❌ Error: " + e.getMessage());
-                }
+                    reportArea.append("\n❌ Error: ");
+                    reportArea.append(String.valueOf(e.getMessage()));                }
                 return null;
             }
         };
@@ -225,12 +208,10 @@ public class MainDashboard extends JFrame {
 
     private void exportReport() {
         try {
-            // Get current data
-            var exports = TestDataGenerator.generateTunisianExports(5);
+            List<ExportData> exports = loadExportsFromCsv();
             var predictions = intelligenceService.analyzeExports(exports);
             String aiAnalysis = intelligenceService.generateIntelligenceReport(predictions);
 
-            // Ask user for format
             String[] options = {"PDF", "HTML", "Markdown"};
             String format = (String) JOptionPane.showInputDialog(
                     this,
@@ -242,85 +223,84 @@ public class MainDashboard extends JFrame {
                     options[0]
             );
 
-            if (format != null) {
-                String filePath = switch (format) {
-                    case "PDF" -> reportExportService.generatePDFReport(predictions, aiAnalysis);
-                    case "HTML" -> reportExportService.generateHTMLReport(predictions, aiAnalysis);
-                    case "Markdown" -> reportExportService.generateMarkdownReport(predictions, aiAnalysis);
-                    default -> throw new IllegalArgumentException("Unknown format: " + format);
-                };
+            if (format == null) return;
 
-                File file = new File(filePath);
+            String filePath = switch (format) {
+                case "PDF" -> reportExportService.generatePDFReport(predictions, aiAnalysis);
+                case "HTML" -> reportExportService.generateHTMLReport(predictions, aiAnalysis);
+                case "Markdown" -> reportExportService.generateMarkdownReport(predictions, aiAnalysis);
+                default -> throw new IllegalArgumentException("Unknown format: " + format);
+            };
 
-                String message = String.format(
-                        "✅ Report exported successfully!\n\n" +
-                                "Format: %s\n" +
-                                "File: %s\n\n" +
-                                "The report has been saved to:\n%s",
-                        format,
-                        file.getName(),
-                        file.getParent()
+            File file = new File(filePath);
+
+            String message = String.format(
+                    "✅ Report exported successfully!%n%nFormat: %s%nFile: %s%n%nSaved to:%n%s",
+                    format,
+                    file.getName(),
+                    file.getParent()
+            );
+
+            JOptionPane.showMessageDialog(this, message, "Export Complete", JOptionPane.INFORMATION_MESSAGE);
+
+            if (Desktop.isDesktopSupported()) {
+                int response = JOptionPane.showConfirmDialog(
+                        this,
+                        "Would you like to open the report now?",
+                        "Open Report",
+                        JOptionPane.YES_NO_OPTION
                 );
-
-                JOptionPane.showMessageDialog(this,
-                        message,
-                        "Export Complete",
-                        JOptionPane.INFORMATION_MESSAGE);
-
-                // Optionally open the file
-                if (Desktop.isDesktopSupported()) {
-                    int response = JOptionPane.showConfirmDialog(this,
-                            "Would you like to open the report now?",
-                            "Open Report",
-                            JOptionPane.YES_NO_OPTION);
-
-                    if (response == JOptionPane.YES_OPTION) {
-                        Desktop.getDesktop().open(file);
-                    }
+                if (response == JOptionPane.YES_OPTION) {
+                    Desktop.getDesktop().open(file);
                 }
             }
-
         } catch (Exception e) {
-            JOptionPane.showMessageDialog(this,
+            JOptionPane.showMessageDialog(
+                    this,
                     "❌ Failed to export report: " + e.getMessage(),
                     "Export Error",
-                    JOptionPane.ERROR_MESSAGE);
+                    JOptionPane.ERROR_MESSAGE
+            );
         }
     }
 
     private void clearDisplays() {
-        int response = JOptionPane.showConfirmDialog(this,
+        int response = JOptionPane.showConfirmDialog(
+                this,
                 "Clear all display areas?",
                 "Clear Displays",
                 JOptionPane.YES_NO_OPTION,
-                JOptionPane.QUESTION_MESSAGE);
+                JOptionPane.QUESTION_MESSAGE
+        );
 
         if (response == JOptionPane.YES_OPTION) {
-            statsArea.setText("");
-            reportArea.setText("");
-
-            // Reset to initial messages
-            statsArea.setText("Welcome to Tunisian Agricultural Export Intelligence System!\n\n");
-            statsArea.append("Click 'Analyze Exports' to generate predictions and statistics.\n");
-            statsArea.append("Click 'Generate AI Report' for Qwen 3 market analysis.\n");
-            statsArea.append("Click 'Export Report' to save reports in PDF/HTML/Markdown.\n\n");
-            statsArea.append("────────────────────────────────────────────────\n");
-
-            reportArea.setText("AI Market Intelligence Panel\n\n");
-            reportArea.append("This panel displays AI-generated market analysis from Qwen 3 8B.\n");
-            reportArea.append("The analysis includes:\n");
-            reportArea.append("• Price trend predictions\n");
-            reportArea.append("• Market opportunities\n");
-            reportArea.append("• Risk assessment\n");
-            reportArea.append("• Strategic recommendations\n\n");
-            reportArea.append("────────────────────────────────────────────────\n");
+            resetStatsText();
+            resetReportText();
         }
     }
 
+    private void resetStatsText() {
+        if (statsArea == null) return;
+        statsArea.setText("Welcome to Tunisian Agricultural Export Intelligence System!\n\n");
+        statsArea.append("Click 'Analyze Exports' to generate predictions and statistics.\n");
+        statsArea.append("Click 'Generate AI Report' for Qwen 3 market analysis.\n");
+        statsArea.append("Click 'Export Report' to save reports in PDF/HTML/Markdown.\n\n");
+        statsArea.append("────────────────────────────────────────────────\n");
+    }
+
+    private void resetReportText() {
+        if (reportArea == null) return;
+        reportArea.setText("AI Market Intelligence Panel\n\n");
+        reportArea.append("This panel displays AI-generated market analysis from Qwen 3 8B.\n");
+        reportArea.append("The analysis includes:\n");
+        reportArea.append("• Price trend predictions\n");
+        reportArea.append("• Market opportunities\n");
+        reportArea.append("• Risk assessment\n");
+        reportArea.append("• Strategic recommendations\n\n");
+        reportArea.append("────────────────────────────────────────────────\n");
+    }
+
     public static void main(String[] args) {
-        SwingUtilities.invokeLater(() -> {
-            MainDashboard dashboard = new MainDashboard();
-            dashboard.setVisible(true);
-        });
+        SwingUtilities.invokeLater(() -> new MainDashboard().setVisible(true));
     }
 }

@@ -143,6 +143,7 @@ public class TestDataGenerator {
         double priceVariation = switch (product) {
             case OLIVE_OIL -> 0.90 + random.nextDouble() * 0.2;  // 10-30% variation
             case DATES -> 0.85 + random.nextDouble() * 0.3;      // 15-45% variation
+            case FISH_SEAFOOD -> 0.88 + random.nextDouble() * 0.25; // 12–37% variation
             case CITRUS_FRUITS -> 0.80 + random.nextDouble() * 0.4; // 20-60% variation
             case WHEAT -> 0.75 + random.nextDouble() * 0.5;      // 25-75% variation
             case TOMATOES -> 0.70 + random.nextDouble() * 0.6;   // 30-90% variation
@@ -188,6 +189,7 @@ public class TestDataGenerator {
         // Olive oil is more stable, fruits more volatile
         return switch (product) {
             case OLIVE_OIL -> random.nextDouble() > 0.7 ? MarketIndicator.VOLATILE : MarketIndicator.STABLE;
+            case FISH_SEAFOOD -> random.nextDouble() > 0.55 ? MarketIndicator.VOLATILE : MarketIndicator.STABLE;
             case DATES -> month == 9 || month == 10 ? MarketIndicator.RISING : MarketIndicator.STABLE; // Ramadan months
             case CITRUS_FRUITS -> random.nextDouble() > 0.6 ? MarketIndicator.VOLATILE : MarketIndicator.STABLE;
             case WHEAT -> MarketIndicator.UNPREDICTABLE; // Commodity markets
@@ -204,6 +206,10 @@ public class TestDataGenerator {
                     (month >= 10 && month <= 12) ? MarketIndicator.RISING : // Harvest season
                             (month >= 1 && month <= 3) ? MarketIndicator.STABLE :   // Stable post-harvest
                                     MarketIndicator.FALLING;
+
+            case FISH_SEAFOOD ->
+                    (month >= 6 && month <= 9) ? MarketIndicator.RISING : MarketIndicator.VOLATILE;
+
 
             case DATES ->
                     (month >= 8 && month <= 10) ? MarketIndicator.RISING : // Pre-Ramadan

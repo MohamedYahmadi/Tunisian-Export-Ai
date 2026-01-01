@@ -4,6 +4,7 @@ public enum ProductType {
     OLIVE_OIL("Huile d'olive"),
     DATES("Dattes"),
     CITRUS_FRUITS("Agrumes"),
+    FISH_SEAFOOD("Poissons & fruits de mer"),
     WHEAT("Blé"),
     TOMATOES("Tomates"),
     PEPPERS("Piments");

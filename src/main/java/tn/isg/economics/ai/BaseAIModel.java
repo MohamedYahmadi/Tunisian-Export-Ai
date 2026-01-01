@@ -1,31 +1,34 @@
-
 package tn.isg.economics.ai;
 
 import tn.isg.economics.annotations.AIService;
+import tn.isg.economics.exceptions.ModelException;
 import tn.isg.economics.models.ExportData;
 import tn.isg.economics.models.PricePrediction;
 import tn.isg.economics.services.PredictionService;
-import tn.isg.economics.exceptions.ModelException;
+
 import java.util.List;
+import java.util.Objects;
 import java.util.logging.Logger;
 
 @AIService(provider = "Base", version = "1.0")
 public abstract class BaseAIModel implements PredictionService {
-    protected static final Logger logger =
-            Logger.getLogger(BaseAIModel.class.getName());
 
-    protected String modelName;
-    protected boolean isLoaded = false;
+    protected static final Logger logger = Logger.getLogger(BaseAIModel.class.getName());
 
-    public BaseAIModel(String modelName) {
-        this.modelName = modelName;
+    protected final String modelName;
+    protected boolean isLoaded;
+
+    protected BaseAIModel(String modelName) {
+        this.modelName = Objects.requireNonNull(modelName, "modelName");
+        this.isLoaded = false;
     }
 
-    // Abstract methods that concrete classes MUST implement
+    @Override
     public abstract void loadModel() throws ModelException;
+
+    @Override
     public abstract void unloadModel();
 
-    // Common validation logic for all AI models
     protected void validateInput(ExportData input) {
         if (input == null) {
             throw new IllegalArgumentException("Input cannot be null");
@@ -35,30 +38,24 @@ public abstract class BaseAIModel implements PredictionService {
         }
     }
 
-    // Template method for prediction (can be overridden)
     @Override
-    public PricePrediction predictPrice(ExportData input) {
-        validateInput(input);
-        logger.info("Predicting price for: " + input.productType());
-        return null; // To be implemented by subclasses
-    }
+    public abstract PricePrediction predictPrice(ExportData input);
 
-    // Default implementation for batch prediction
     @Override
     public List<PricePrediction> predictBatch(List<ExportData> inputs) {
-        logger.info("Processing batch of " + inputs.size() + " inputs");
-        return inputs.stream()
-                .map(this::predictPrice)
-                .toList();
+        if (inputs == null) {
+            throw new IllegalArgumentException("inputs cannot be null");
+        }
+
+        logger.info(() -> "Processing batch of " + inputs.size() + " inputs");
+        return inputs.stream().map(this::predictPrice).toList();
     }
 
-    // Default model accuracy
     @Override
     public double getModelAccuracy() {
-        return 0.75; // Default 75% accuracy
+        return 0.75;
     }
 
-    // Getters
     public String getModelName() {
         return modelName;
     }

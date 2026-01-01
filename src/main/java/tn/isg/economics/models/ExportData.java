@@ -1,6 +1,7 @@
 package tn.isg.economics.models;
 
 import java.time.LocalDate;
+import java.util.Objects;
 
 public record ExportData(
         LocalDate date,
@@ -11,6 +12,11 @@ public record ExportData(
         MarketIndicator indicator
 ) {
     public ExportData {
+        Objects.requireNonNull(date, "date");
+        Objects.requireNonNull(productType, "productType");
+        Objects.requireNonNull(destinationCountry, "destinationCountry");
+        Objects.requireNonNull(indicator, "indicator");
+
         if (pricePerTon < 0) {
             throw new IllegalArgumentException("Price cannot be negative");
         }

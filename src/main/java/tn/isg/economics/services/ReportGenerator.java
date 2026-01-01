@@ -1,6 +1,7 @@
 package tn.isg.economics.services;
 
 import tn.isg.economics.models.PricePrediction;
+
 import java.util.List;
 
 public interface ReportGenerator {
