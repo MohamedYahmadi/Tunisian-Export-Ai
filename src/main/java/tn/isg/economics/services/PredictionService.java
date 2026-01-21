@@ -12,6 +12,8 @@ public interface PredictionService {
 
     void unloadModel();
 
+    boolean isLoaded();
+
     PricePrediction predictPrice(ExportData input);
 
     List<PricePrediction> predictBatch(List<ExportData> inputs);

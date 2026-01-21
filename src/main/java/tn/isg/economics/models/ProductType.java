@@ -1,13 +1,10 @@
 package tn.isg.economics.models;
 
 public enum ProductType {
-    OLIVE_OIL("Huile d'olive"),
+    OLIVE_OIL("Huile d'Olive"),
     DATES("Dattes"),
-    CITRUS_FRUITS("Agrumes"),
-    FISH_SEAFOOD("Poissons & fruits de mer"),
-    WHEAT("Blé"),
-    TOMATOES("Tomates"),
-    PEPPERS("Piments");
+    CITRUS("Agrumes"),
+    FISH_SEAFOOD("Poissons et Fruits de Mer");
 
     private final String frenchName;
 
@@ -17,5 +14,15 @@ public enum ProductType {
 
     public String getFrenchName() {
         return frenchName;
+    }
+
+    // Helper to get from string (for CSV parsing)
+    public static ProductType fromString(String text) {
+        for (ProductType type : ProductType.values()) {
+            if (type.name().equalsIgnoreCase(text) || type.getFrenchName().equalsIgnoreCase(text)) {
+                return type;
+            }
+        }
+        throw new IllegalArgumentException("No product type found for: " + text);
     }
 }

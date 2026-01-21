@@ -28,9 +28,16 @@ public class EconomicIntelligenceService {
             return List.of();
         }
 
-        log.info("Analyzing {} export records", exports.size());
+        log.info("Analyzing {} export records using {}", exports.size(), predictionModel.getModelName());
 
-        Predicate<ExportData> isValidExport = export -> export.pricePerTon() > 0 && export.volume() > 0;
+        // Check if model is loaded
+        if (!predictionModel.isLoaded()) {
+            log.error("Prediction model is not loaded");
+            throw new IllegalStateException("Prediction model is not loaded. Call loadModel() first.");
+        }
+
+        Predicate<ExportData> isValidExport = export ->
+                export.pricePerTon() > 0 && export.volume() > 0;
 
         List<ExportData> validExports = exports.stream()
                 .filter(isValidExport)
@@ -44,12 +51,12 @@ public class EconomicIntelligenceService {
 
         List<PricePrediction> predictions = predictionModel.predictBatch(validExports);
 
-        List<PricePrediction> highConfidencePredictions = predictions.stream()
-                .filter(p -> p.confidence() > 0.7 && p.status() == PredictionStatus.COMPLETED)
-                .toList();
+        // Get model info for logging
+        String modelInfo = predictionModel.getModelName();
+        log.info("{} generated {} predictions", modelInfo, predictions.size());
 
-        log.info("Generated {} predictions ({} high-confidence)", predictions.size(), highConfidencePredictions.size());
-        return highConfidencePredictions;
+        // Return all predictions (including low confidence for analysis)
+        return predictions;
     }
 
     public String generateIntelligenceReport(List<PricePrediction> predictions) {
@@ -73,19 +80,35 @@ public class EconomicIntelligenceService {
     public PredictionStatistics calculateStatistics(List<PricePrediction> predictions) {
         if (predictions == null || predictions.isEmpty()) {
             log.warn("No predictions available for statistics");
-            return new PredictionStatistics(0, 0, 0, 0, 0, 0);
+            return new PredictionStatistics(0, 0, 0, 0, 0, 0, 0);
         }
 
-        double avgPrice = predictions.stream().mapToDouble(PricePrediction::predictedPrice).average().orElse(0.0);
-        double avgConfidence = predictions.stream().mapToDouble(PricePrediction::confidence).average().orElse(0.0);
-        double maxPrice = predictions.stream().mapToDouble(PricePrediction::predictedPrice).max().orElse(0.0);
-        double minPrice = predictions.stream().mapToDouble(PricePrediction::predictedPrice).min().orElse(0.0);
+        double avgPrice = predictions.stream()
+                .mapToDouble(PricePrediction::predictedPrice)
+                .average().orElse(0.0);
+
+        double avgConfidence = predictions.stream()
+                .mapToDouble(PricePrediction::confidence)
+                .average().orElse(0.0);
+
+        double maxPrice = predictions.stream()
+                .mapToDouble(PricePrediction::predictedPrice)
+                .max().orElse(0.0);
+
+        double minPrice = predictions.stream()
+                .mapToDouble(PricePrediction::predictedPrice)
+                .min().orElse(0.0);
 
         long completedCount = predictions.stream()
                 .filter(p -> p.status() == PredictionStatus.COMPLETED)
                 .count();
 
-        double successRate = (double) completedCount / predictions.size();
+        long lowConfidenceCount = predictions.stream()
+                .filter(p -> p.confidence() < 0.7)
+                .count();
+
+        double successRate = predictions.size() > 0 ?
+                (double) completedCount / predictions.size() : 0.0;
 
         return new PredictionStatistics(
                 predictions.size(),
@@ -93,7 +116,8 @@ public class EconomicIntelligenceService {
                 avgConfidence,
                 maxPrice,
                 minPrice,
-                successRate
+                successRate,
+                lowConfidenceCount
         );
     }
 
@@ -136,24 +160,41 @@ public class EconomicIntelligenceService {
             double averageConfidence,
             double maxPrice,
             double minPrice,
-            double successRate
+            double successRate,
+            long lowConfidenceCount
     ) {
         @Override
         public String toString() {
             return String.format(
-                    "📊 Statistics:%n" +
+                    "📊 Prediction Statistics:%n" +
                             " • Total Predictions: %d%n" +
-                            " • Average Price: $%.2f%n" +
+                            " • Average Price: $%.2f/ton%n" +
                             " • Average Confidence: %.1f%%%n" +
                             " • Price Range: $%.2f - $%.2f%n" +
-                            " • Success Rate: %.1f%%",
+                            " • Success Rate: %.1f%%%n" +
+                            " • Low Confidence (<70%%): %d predictions",
                     totalPredictions,
                     averagePrice,
                     averageConfidence * 100,
                     minPrice,
                     maxPrice,
-                    successRate * 100
+                    successRate * 100,
+                    lowConfidenceCount
             );
         }
+    }
+
+    // Helper method to get model status
+    public String getModelStatus() {
+        if (predictionModel == null) {
+            return "Model not initialized";
+        }
+        return predictionModel.getModelName() + " (" +
+                (predictionModel.isLoaded() ? "Loaded" : "Not Loaded") + ")";
+    }
+
+    // Helper method to check if model is ready
+    public boolean isModelReady() {
+        return predictionModel != null && predictionModel.isLoaded();
     }
 }

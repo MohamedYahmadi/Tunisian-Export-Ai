@@ -41,7 +41,7 @@ public class LLMReportService implements ReportGenerator {
                     .baseUrl("http://localhost:11434")
                     .modelName(modelName)
                     .temperature(0.6)
-                    .timeout(Duration.ofSeconds(90))
+                    .timeout(Duration.ofSeconds(300))
                     .numPredict(1200)
                     .build();
 

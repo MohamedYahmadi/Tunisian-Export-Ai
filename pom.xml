@@ -31,26 +31,12 @@
             <version>1.6.1</version>
         </dependency>
 
-        <!-- DJL -->
-        <dependency>
-            <groupId>ai.djl</groupId>
-            <artifactId>api</artifactId>
-            <version>0.25.0</version>
-        </dependency>
-        <dependency>
-            <groupId>ai.djl.pytorch</groupId>
-            <artifactId>pytorch-engine</artifactId>
-            <version>0.25.0</version>
-            <scope>runtime</scope>
-        </dependency>
-
-
 
         <!-- ONNX Runtime -->
         <dependency>
             <groupId>com.microsoft.onnxruntime</groupId>
             <artifactId>onnxruntime</artifactId>
-            <version>1.16.3</version>
+            <version>1.16.0</version>
         </dependency>
 
         <!-- LangChain4j -->
@@ -59,6 +45,7 @@
             <artifactId>langchain4j</artifactId>
             <version>0.27.1</version>
         </dependency>
+
         <dependency>
             <groupId>dev.langchain4j</groupId>
             <artifactId>langchain4j-ollama</artifactId>

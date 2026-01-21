@@ -1,68 +1,38 @@
 package tn.isg.economics.ai;
 
+import ai.onnxruntime.*;
 import tn.isg.economics.annotations.AIService;
-import tn.isg.economics.exceptions.ModelException;
 import tn.isg.economics.models.ExportData;
-import tn.isg.economics.models.MarketIndicator;
 import tn.isg.economics.models.PricePrediction;
 import tn.isg.economics.models.PredictionStatus;
-import tn.isg.economics.models.ProductType;
+import tn.isg.economics.exceptions.ModelException;
 
+import java.nio.FloatBuffer;
 import java.time.LocalDate;
+import java.util.List;
 import java.util.Map;
-import java.util.Random;
-import java.util.concurrent.ConcurrentHashMap;
 
 @AIService(provider = "ONNX Runtime", version = "1.16.0")
 public class ONNXRuntimeService extends BaseAIModel {
-
-    // Simulated ONNX model parameters (demo)
-    private final Map<ProductType, Map<String, Double>> onnxModels = new ConcurrentHashMap<>();
-    private final Random random = new Random(42);
+    private OrtEnvironment env;
+    private OrtSession session;
 
     public ONNXRuntimeService() {
         super("ONNX-Price-Predictor");
-        initializeONNXModels();
-    }
-
-    private void initializeONNXModels() {
-        for (ProductType product : ProductType.values()) {
-            Map<String, Double> modelParams = new ConcurrentHashMap<>();
-            modelParams.put("base_price", getBasePriceForProduct(product));
-            modelParams.put("season_factor", 1.0 + (random.nextDouble() * 0.3 - 0.15));
-            modelParams.put("volatility_factor", 0.8 + (random.nextDouble() * 0.4));
-            onnxModels.put(product, modelParams);
-        }
-    }
-
-    private double getBasePriceForProduct(ProductType product) {
-        return switch (product) {
-            case OLIVE_OIL -> 3600.0;
-            case DATES -> 2600.0;
-            case CITRUS_FRUITS -> 1600.0;
-            case FISH_SEAFOOD -> 2400.0;
-            case WHEAT -> 1300.0;
-            case TOMATOES -> 1900.0;
-            case PEPPERS -> 2300.0;
-        };
     }
 
     @Override
     public void loadModel() throws ModelException {
         try {
-            Thread.sleep(800); // simulate loading
+            env = OrtEnvironment.getEnvironment();
+            OrtSession.SessionOptions opts = new OrtSession.SessionOptions();
+            // UPDATE THIS PATH to your actual ONNX file location
+            session = env.createSession("C:/Users/m1ght/Documents/GitHub/cortex-scikit-onnx-boston-housing/model/linear_regression.onnx", opts);
             isLoaded = true;
-            logger.info("ONNX model loaded successfully: " + modelName);
+            logger.info("ONNX model loaded successfully");
         } catch (Exception e) {
-            throw new ModelException("Failed to load ONNX model: " + e.getMessage(), e);
+            throw new ModelException("Failed to load ONNX model", e);
         }
-    }
-
-    @Override
-    public void unloadModel() {
-        onnxModels.clear();
-        isLoaded = false;
-        logger.info("ONNX model unloaded");
     }
 
     @Override
@@ -70,78 +40,75 @@ public class ONNXRuntimeService extends BaseAIModel {
         validateInput(input);
 
         try {
-            Map<String, Double> modelParams = onnxModels.get(input.productType());
-            if (modelParams == null) {
-                throw new IllegalArgumentException("No model for product: " + input.productType());
+            // Transform input to match Boston housing features (13 features)
+            float[] tensorInput = new float[] {
+                    (float) input.productType().ordinal(), // Feature 1
+                    (float) input.pricePerTon() * 22,      // Feature 2
+                    (float) input.volume() * 22,           // Feature 3
+                    1.0f, 1.0f, 1.0f, 1.0f, 1.0f,         // Features 4-8
+                    1.0f, 1.0f, 1.0f, 1.0f, 1.0f          // Features 9-13
+            };
+
+            // Create ONNX Tensor
+            try (OnnxTensor inputTensor = OnnxTensor.createTensor(env, FloatBuffer.wrap(tensorInput), new long[]{1, 13})) {
+                String inputName = session.getInputNames().iterator().next();
+                Map<String, OnnxTensor> container = Map.of(inputName, inputTensor);
+
+                // Run prediction
+                try (OrtSession.Result results = session.run(container)) {
+                    float[][] outputValue = (float[][]) results.get(0).getValue();
+                    double predictedPrice = outputValue[0][0];
+                    double dynamicConfidence = calculateConfidence(input.pricePerTon(), input.volume());
+
+                    PredictionStatus status = dynamicConfidence < 0.8 ?
+                            PredictionStatus.LOW_CONFIDENCE : PredictionStatus.COMPLETED;
+
+                    return new PricePrediction(
+                            LocalDate.now().plusDays(30),
+                            input.productType(),
+                            predictedPrice,
+                            dynamicConfidence,
+                            this.modelName,
+                            status
+                    );
+                }
             }
-
-            double predictedPrice = runONNXInference(input, modelParams);
-            double confidence = calculateONNXConfidence(input);
-
-            return new PricePrediction(
-                    LocalDate.now().plusDays(45),
-                    input.productType(),
-                    predictedPrice,
-                    confidence,
-                    modelName,
-                    PredictionStatus.COMPLETED
-            );
         } catch (Exception e) {
-            logger.severe("ONNX Prediction failed: " + e.getMessage());
-            return new PricePrediction(
-                    LocalDate.now(),
-                    input.productType(),
-                    0.0,
-                    0.0,
-                    modelName,
-                    PredictionStatus.FAILED
-            );
+            logger.severe("ONNX prediction failed: " + e.getMessage());
+            return new PricePrediction(LocalDate.now(), input.productType(), 0.0, 0.0, modelName, PredictionStatus.FAILED);
         }
     }
 
-    private double runONNXInference(ExportData input, Map<String, Double> modelParams) {
-        double basePrice = modelParams.getOrDefault("base_price", 2000.0);
-        double seasonFactor = modelParams.getOrDefault("season_factor", 1.0);
-        double volatilityFactor = modelParams.getOrDefault("volatility_factor", 1.0);
+    // Add this method if missing
+    private double calculateConfidence(double pricePerTon, double volume) {
+        // Simple confidence calculation
+        double baseConfidence = 0.85;
 
-        double predicted = basePrice * seasonFactor;
+        if (volume > 100) baseConfidence += 0.05;
+        if (volume < 10) baseConfidence -= 0.05;
+        if (pricePerTon > 10000) baseConfidence += 0.05;
+        if (pricePerTon < 1000) baseConfidence -= 0.05;
 
-        switch (input.indicator()) {
-            case RISING -> predicted *= 1.12;
-            case FALLING -> predicted *= 0.88;
-            case VOLATILE -> predicted *= volatilityFactor;
-            case UNPREDICTABLE -> predicted *= (0.7 + random.nextDouble() * 0.6);
-            case STABLE -> {
-                // no change
-            }
-        }
-
-        if ("France".equalsIgnoreCase(input.destinationCountry())
-                || "Germany".equalsIgnoreCase(input.destinationCountry())) {
-            predicted *= 1.08;
-        }
-
-        return Math.round(predicted * 100.0) / 100.0;
-    }
-
-    private double calculateONNXConfidence(ExportData input) {
-        double confidence = 0.75;
-
-        if (input.productType() == ProductType.OLIVE_OIL || input.productType() == ProductType.DATES) {
-            confidence += 0.10;
-        }
-
-        if (input.indicator() == MarketIndicator.STABLE) {
-            confidence += 0.15;
-        } else if (input.indicator() == MarketIndicator.VOLATILE) {
-            confidence -= 0.25;
-        }
-
-        return Math.max(0.2, Math.min(0.98, confidence));
+        return Math.max(0.1, Math.min(0.95, baseConfidence));
     }
 
     @Override
-    public double getModelAccuracy() {
-        return 0.85;
+    public List<PricePrediction> predictBatch(List<ExportData> inputs) {
+        return inputs.stream()
+                .map(this::predictPrice)
+                .toList();
+    }
+
+    @Override
+    public void unloadModel() {
+        if (session != null) {
+            try {
+                session.close();
+            } catch (Exception e) {
+                logger.warning("Error closing ONNX session: " + e.getMessage());
+            }
+        }
+        isLoaded = false;
+        logger.info("ONNX model resources released");
     }
 }

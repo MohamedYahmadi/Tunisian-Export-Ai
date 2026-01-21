@@ -16,7 +16,7 @@ public abstract class BaseAIModel implements PredictionService {
     protected static final Logger logger = Logger.getLogger(BaseAIModel.class.getName());
 
     protected final String modelName;
-    protected boolean isLoaded;
+    public boolean isLoaded;
 
     protected BaseAIModel(String modelName) {
         this.modelName = Objects.requireNonNull(modelName, "modelName");
@@ -27,7 +27,12 @@ public abstract class BaseAIModel implements PredictionService {
     public abstract void loadModel() throws ModelException;
 
     @Override
-    public abstract void unloadModel();
+    public abstract void unloadModel(); // This was missing!
+
+    @Override
+    public boolean isLoaded() {
+        return isLoaded;
+    }
 
     protected void validateInput(ExportData input) {
         if (input == null) {
