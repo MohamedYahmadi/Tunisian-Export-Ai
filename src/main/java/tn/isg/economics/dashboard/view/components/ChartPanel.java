@@ -60,8 +60,14 @@ public class ChartPanel extends JPanel {
         int barCount = chartData.getLabels().size();
         if (barCount == 0) return;
 
-        int barWidth = Math.max(20, width / (barCount * 2));
-        int spacing = barWidth / 2;
+        // Compute bar width and spacing to fit many values
+        int minBarWidth = 4;    // allow many bars
+        int maxBarWidth = 60;   // cap so few bars don't look too wide
+        int barWidth = Math.max(minBarWidth, Math.min(maxBarWidth, width / Math.max(1, barCount * 2)));
+        int totalBarsWidth = barWidth * barCount;
+        int remaining = Math.max(0, width - totalBarsWidth);
+        int spacing = Math.max(2, Math.min(16, remaining / Math.max(1, barCount + 1)));
+        int xStart = 40 + spacing;
 
         // Find max value for scaling
         double maxValue = chartData.getValues().stream()
@@ -91,6 +97,7 @@ public class ChartPanel extends JPanel {
                 String valueText = decimalFormat.format(value);
                 g2d.setColor(new Color(100, 100, 100));
                 g2d.drawString(valueText, 5, y + 4);
+                g2d.setColor(new Color(240, 240, 240));
             }
         }
 
@@ -100,7 +107,7 @@ public class ChartPanel extends JPanel {
         g2d.drawString(yAxisLabel, 10, 30);
 
         for (int i = 0; i < barCount; i++) {
-            int x = 40 + i * (barWidth + spacing);
+            int x = xStart + i * (barWidth + spacing);
             int barHeight = (int) ((chartData.getValues().get(i) / maxValue) * height);
             int y = 50 + height - barHeight;
 
@@ -368,3 +375,4 @@ public class ChartPanel extends JPanel {
         return defaultColors[index % defaultColors.length]; // Default from array
     }
 }
+
