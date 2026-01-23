@@ -10,6 +10,11 @@ import java.io.*;
 import java.time.LocalDate;
 import java.util.List;
 
+/**
+ * Hybrid ONNX Runtime predictor that uses a Python inference script when available
+ * and falls back to a Java-based workaround. Handles batch and single predictions
+ * and exposes confidence along with prediction status.
+ */
 @AIService(provider = "Hybrid ONNX Runtime", version = "2.0.0")
 public class ONNXRuntimeService extends BaseAIModel {
 
@@ -26,6 +31,7 @@ public class ONNXRuntimeService extends BaseAIModel {
         super("Hybrid-ONNX-Predictor");
     }
 
+    /** {@inheritDoc} */
     @Override
     public void loadModel() throws ModelException {
         try {
@@ -49,6 +55,7 @@ public class ONNXRuntimeService extends BaseAIModel {
         }
     }
 
+    /** {@inheritDoc} */
     @Override
     public PricePrediction predictPrice(ExportData input) {
         validateInput(input);
@@ -67,7 +74,12 @@ public class ONNXRuntimeService extends BaseAIModel {
         return predictWithJavaWorkaround(input);
     }
 
-    // ========== PYTHON INTEGRATION ==========
+    /**
+     * Executes prediction via the Python ONNX script using 13-feature tensor input.
+     * @param input export datum to score
+     * @return model prediction with confidence and status
+     * @throws Exception when Python process fails or output cannot be parsed
+     */
     private PricePrediction predictWithPython(ExportData input) throws Exception {
         // Create the SAME 13 features as Java workaround
         float[] tensorInput = new float[] {
@@ -159,7 +171,11 @@ public class ONNXRuntimeService extends BaseAIModel {
         );
     }
 
-    // ========== JAVA WORKAROUND ==========
+    /**
+     * Java-only fallback that simulates prediction when Python/ONNX is unavailable.
+     * @param input export datum to score
+     * @return simulated prediction with confidence and status
+     */
     private PricePrediction predictWithJavaWorkaround(ExportData input) {
         try {
             // Same 13 features as Python version
@@ -245,6 +261,7 @@ public class ONNXRuntimeService extends BaseAIModel {
         }
     }
 
+    /** {@inheritDoc} */
     @Override
     public List<PricePrediction> predictBatch(List<ExportData> inputs) {
         return inputs.stream()
@@ -252,23 +269,33 @@ public class ONNXRuntimeService extends BaseAIModel {
                 .toList();
     }
 
+    /**
+     * Enable or disable the Python inference path at runtime.
+     * @param usePython true to enable Python ONNX execution, false to force Java fallback
+     */
     public void setUsePython(boolean usePython) {
         this.usePython = usePython;
         logger.info("Python integration " + (usePython ? "ENABLED" : "DISABLED"));
     }
 
+    /**
+     * @return true if Python executable was detected on load
+     */
     public boolean isPythonAvailable() {
         return pythonAvailable;
     }
 
+    /** {@inheritDoc} */
     @Override
     public void unloadModel() {
         isLoaded = false;
         logger.info("Hybrid ONNX service unloaded");
     }
 
+    /** {@inheritDoc} */
     @Override
     public double getModelAccuracy() {
         return pythonAvailable ? 0.82 : 0.78;
     }
 }
+

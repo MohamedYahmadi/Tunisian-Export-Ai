@@ -7,6 +7,9 @@ import tn.isg.economics.models.PricePrediction;
 import java.util.List;
 import java.util.Map;
 
+/**
+ * Aggregated dashboard metrics and precomputed chart data derived from predictions.
+ */
 @Data
 @Builder
 public class DashboardStatistics {
