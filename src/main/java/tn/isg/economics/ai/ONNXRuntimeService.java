@@ -20,8 +20,8 @@ public class ONNXRuntimeService extends BaseAIModel {
 
     // PATHS - UPDATE THESE FOR YOUR SYSTEM
     private static final String PYTHON_EXECUTABLE = "python"; // or "C:/Python311/python.exe"
-    private static final String PYTHON_SCRIPT_PATH = "C:/Users/m1ght/Documents/GitHub/cortex-scikit-onnx-boston-housing/boston_handler.py";
-    private static final String MODEL_DIR = "C:/Users/m1ght/Documents/GitHub/cortex-scikit-onnx-boston-housing";
+    private static final String PYTHON_SCRIPT_PATH = "C:\\Users\\m1ght\\Documents\\GitHub\\OnnixRuntimePredictionModelModified/boston_handler.py";
+    private static final String MODEL_DIR = "C:\\Users\\m1ght\\Documents\\GitHub\\OnnixRuntimePredictionModelModified";
 
     // Configuration
     private boolean usePython = true; // Set to false to use Java workaround only
